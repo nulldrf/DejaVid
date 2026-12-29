@@ -1,15 +1,18 @@
+using DejaVid.App.Services;
 using DejaVid.App.Views;
 using DejaVid.Core.Storage;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Graphics;
+using WinRT.Interop;
 
 namespace DejaVid.App;
 
 public sealed partial class MainWindow : Window
 {
     private bool _isApplyingSavedBounds;
+    private readonly TrayAndTaskbarProgressService? _trayProgress;
 
     public MainWindow()
     {
@@ -21,11 +24,20 @@ public sealed partial class MainWindow : Window
 
         ConfigureWindowAndRestoreState();
 
+        var hwnd = WindowNative.GetWindowHandle(this);
+        if (hwnd != nint.Zero && DispatcherQueue is not null)
+        {
+            _trayProgress = new TrayAndTaskbarProgressService(hwnd, DispatcherQueue);
+        }
+
         NavView.IsPaneOpen = App.ViewModel.IsNavPaneOpen;
         NavigateTo("setup");
 
         Closed += MainWindow_Closed;
     }
+
+    public void UpdateScanIndicator(TrayScanVisualState state, double percent, string? detail = null) =>
+        _trayProgress?.UpdateProgress(state, percent, detail);
 
     private void ConfigureWindowAndRestoreState()
     {
@@ -144,6 +156,7 @@ public sealed partial class MainWindow : Window
 
     private void MainWindow_Closed(object sender, WindowEventArgs args)
     {
+        _trayProgress?.Dispose();
         // Always flush remembered window size, position, maximized state, sidebar state, and UI settings
         App.ViewModel.SaveSettingsSync();
     }

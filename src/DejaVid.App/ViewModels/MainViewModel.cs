@@ -525,6 +525,7 @@ public sealed partial class MainViewModel : ObservableObject
         FilteredGroups.Clear();
         ActivityLog.Clear();
         App.MainWindowInstance?.NavigateTo("scan");
+        App.MainWindowInstance?.UpdateScanIndicator(TrayScanVisualState.Indeterminate, 0, "Discovering videos");
 
         var options = BuildScanOptions();
         var progress = new Progress<ScanProgress>(p =>
@@ -547,6 +548,24 @@ public sealed partial class MainViewModel : ObservableObject
             EtaLabel = p.EstimatedRemaining is { } eta
                 ? $"Estimated time remaining: ~{Math.Max(1, (int)eta.TotalSeconds)}s"
                 : string.Empty;
+
+            if (p.Stage == ScanStage.Completed)
+            {
+                App.MainWindowInstance?.UpdateScanIndicator(TrayScanVisualState.Idle, 100);
+            }
+            else if (IsPaused)
+            {
+                App.MainWindowInstance?.UpdateScanIndicator(TrayScanVisualState.Paused, p.Percent, $"{p.ProcessedCount}/{p.TotalCount}");
+            }
+            else if (p.Stage is ScanStage.DiscoveringFiles or ScanStage.Matching || p.TotalCount <= 0)
+            {
+                var detail = p.Stage == ScanStage.Matching ? "Matching duplicates" : "Discovering videos";
+                App.MainWindowInstance?.UpdateScanIndicator(TrayScanVisualState.Indeterminate, p.Percent, detail);
+            }
+            else
+            {
+                App.MainWindowInstance?.UpdateScanIndicator(TrayScanVisualState.Running, p.Percent, $"{p.ProcessedCount}/{p.TotalCount} videos");
+            }
 
             if (p.LogEntry is { } entry)
             {
@@ -590,6 +609,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             IsScanning = false;
             IsPaused = false;
+            App.MainWindowInstance?.UpdateScanIndicator(TrayScanVisualState.Idle, 0);
         }
     }
 
@@ -646,11 +666,13 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _pauseController.Resume();
             IsPaused = false;
+            App.MainWindowInstance?.UpdateScanIndicator(TrayScanVisualState.Running, ScanProgressPercent, $"{IndexedCount} indexed");
         }
         else
         {
             _pauseController.Pause();
             IsPaused = true;
+            App.MainWindowInstance?.UpdateScanIndicator(TrayScanVisualState.Paused, ScanProgressPercent, "Paused");
         }
     }
 
