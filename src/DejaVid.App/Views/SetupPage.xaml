@@ -73,12 +73,12 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Folders to Scan" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                            <TextBlock Text="Drag &amp; drop Windows folders here or click Add Folder."
+                            <TextBlock Text="Drag &amp; drop folders here or click Add Folder(s) (supports Ctrl+A / multi-select)."
                                        FontSize="12"
                                        TextWrapping="WrapWholeWords"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
-                        <Button Grid.Column="1" Content="+ Add Folder" VerticalAlignment="Center" Click="AddFolder_Click" />
+                        <Button Grid.Column="1" Content="+ Add Folder(s)" VerticalAlignment="Center" Click="AddFolder_Click" />
                     </Grid>
 
                     <ListView ItemsSource="{x:Bind ViewModel.Folders}" SelectionMode="None" MaxHeight="180">

@@ -1,9 +1,9 @@
+using DejaVid.App.Services;
 using DejaVid.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
-using Windows.Storage.Pickers;
 using WinRT.Interop;
 
 namespace DejaVid.App.Views;
@@ -17,19 +17,21 @@ public sealed partial class SetupPage : Page
         InitializeComponent();
     }
 
-    private async void AddFolder_Click(object sender, RoutedEventArgs e)
+    private void AddFolder_Click(object sender, RoutedEventArgs e)
     {
         if (App.MainWindowInstance is null) return;
 
-        var picker = new FolderPicker();
-        picker.FileTypeFilter.Add("*");
         var hwnd = WindowNative.GetWindowHandle(App.MainWindowInstance);
-        InitializeWithWindow.Initialize(picker, hwnd);
+        var selected = WindowsShellService.PickFolders(hwnd, ViewModel.LastBrowseFolder, out var lastViewed);
 
-        var folder = await picker.PickSingleFolderAsync();
-        if (folder is not null)
+        if (!string.IsNullOrWhiteSpace(lastViewed))
         {
-            ViewModel.AddFolder(folder.Path);
+            ViewModel.LastBrowseFolder = lastViewed;
+        }
+
+        if (selected.Count > 0)
+        {
+            ViewModel.AddFolders(selected);
         }
     }
 
@@ -54,12 +56,10 @@ public sealed partial class SetupPage : Page
         if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
 
         var items = await e.DataView.GetStorageItemsAsync();
-        foreach (var item in items)
+        var droppedFolders = items.OfType<StorageFolder>().Select(f => f.Path).ToList();
+        if (droppedFolders.Count > 0)
         {
-            if (item is StorageFolder folder)
-            {
-                ViewModel.AddFolder(folder.Path);
-            }
+            ViewModel.AddFolders(droppedFolders);
         }
     }
 }

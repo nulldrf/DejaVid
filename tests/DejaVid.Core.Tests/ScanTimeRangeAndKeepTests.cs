@@ -134,6 +134,7 @@ public class ScanTimeRangeAndKeepTests
                 KeepPriority = KeepPriority.LargestFile,
                 CustomFfmpegFullPath = @"C:\Tools\ffmpeg.exe",
                 LastQuarantineFolder = @"D:\_quarantine",
+                LastBrowseFolder = @"D:\Videos\Downloads",
                 WindowWidth = 1440,
                 WindowHeight = 900,
                 WindowX = 120,
@@ -160,6 +161,7 @@ public class ScanTimeRangeAndKeepTests
             Assert.Equal(KeepPriority.LargestFile, loaded.KeepPriority);
             Assert.Equal(@"C:\Tools\ffmpeg.exe", loaded.CustomFfmpegFullPath);
             Assert.Equal(@"D:\_quarantine", loaded.LastQuarantineFolder);
+            Assert.Equal(@"D:\Videos\Downloads", loaded.LastBrowseFolder);
             Assert.Equal(1440, loaded.WindowWidth);
             Assert.Equal(900, loaded.WindowHeight);
             Assert.Equal(120, loaded.WindowX);

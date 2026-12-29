@@ -27,6 +27,7 @@ public sealed class AppSettings
     // Tools & cleanup paths
     public string CustomFfmpegFullPath { get; set; } = string.Empty;
     public string LastQuarantineFolder { get; set; } = string.Empty;
+    public string LastBrowseFolder { get; set; } = string.Empty;
 
     // Remembered Window & UI layout state
     public int WindowWidth { get; set; } = 1180;

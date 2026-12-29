@@ -68,6 +68,7 @@ public sealed partial class MainViewModel : ObservableObject
     // --- Settings & Remembered Window State properties ---
     [ObservableProperty] private string customFfmpegFullPath = string.Empty;
     [ObservableProperty] private string lastQuarantineFolder = string.Empty;
+    [ObservableProperty] private string lastBrowseFolder = string.Empty;
     [ObservableProperty] private string ffmpegLiteStatus = "Checking...";
     [ObservableProperty] private string ffmpegFullStatus = "Not installed";
     [ObservableProperty] private bool isDownloadingFfmpeg;
@@ -104,6 +105,7 @@ public sealed partial class MainViewModel : ObservableObject
         nameof(SelectedKeepPriorityIndex),
         nameof(CustomFfmpegFullPath),
         nameof(LastQuarantineFolder),
+        nameof(LastBrowseFolder),
         nameof(IsNavPaneOpen),
         nameof(ActiveFilterTag)
     };
@@ -168,6 +170,7 @@ public sealed partial class MainViewModel : ObservableObject
             SelectedKeepPriorityIndex = (int)saved.KeepPriority;
             CustomFfmpegFullPath = saved.CustomFfmpegFullPath;
             LastQuarantineFolder = saved.LastQuarantineFolder;
+            LastBrowseFolder = saved.LastBrowseFolder;
 
             WindowWidth = saved.WindowWidth;
             WindowHeight = saved.WindowHeight;
@@ -207,6 +210,7 @@ public sealed partial class MainViewModel : ObservableObject
         KeepPriority = (KeepPriority)Math.Clamp(SelectedKeepPriorityIndex, 0, 3),
         CustomFfmpegFullPath = CustomFfmpegFullPath,
         LastQuarantineFolder = LastQuarantineFolder,
+        LastBrowseFolder = LastBrowseFolder,
         WindowWidth = WindowWidth,
         WindowHeight = WindowHeight,
         WindowX = WindowX,
@@ -220,12 +224,23 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void SaveSettingsSync() => SettingsStore.SaveSync(BuildSettingsSnapshot(), SettingsPath);
 
-    public void AddFolder(string folderPath)
+    public void AddFolder(string folderPath) => AddFolders([folderPath]);
+
+    public void AddFolders(IEnumerable<string> folderPaths)
     {
-        if (string.IsNullOrWhiteSpace(folderPath)) return;
-        if (!Folders.Any(f => string.Equals(f, folderPath, StringComparison.OrdinalIgnoreCase)))
+        var added = false;
+        foreach (var folderPath in folderPaths)
         {
-            Folders.Add(folderPath);
+            if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath)) continue;
+            if (!Folders.Any(f => string.Equals(f, folderPath, StringComparison.OrdinalIgnoreCase)))
+            {
+                Folders.Add(folderPath);
+                added = true;
+            }
+        }
+
+        if (added)
+        {
             _ = SaveSettingsAsync();
         }
     }
