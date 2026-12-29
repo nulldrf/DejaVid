@@ -75,8 +75,12 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Spacing="4">
-                        <TextBlock Text="DejaVid" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <StackPanel Grid.Column="0" Spacing="6">
+                        <Image x:Name="AboutLogoImage"
+                               Source="ms-appx:///Assets/dejavid-logo-light.png"
+                               Height="34"
+                               HorizontalAlignment="Left"
+                               Stretch="Uniform" />
                         <TextBlock Text="Windows 10 (1809+) &amp; Windows 11 • Window size, position, and preferences are remembered automatically."
                                    TextWrapping="WrapWholeWords"
                                    FontSize="12"

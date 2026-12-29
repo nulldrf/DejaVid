@@ -1,4 +1,10 @@
-# DejaVid
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/DejaVid.App/Assets/dejavid-logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="src/DejaVid.App/Assets/dejavid-logo-light.svg" />
+    <img alt="DejaVid" src="src/DejaVid.App/Assets/dejavid-logo-light.svg" height="56" />
+  </picture>
+</p>
 
 Content-based duplicate video finder for **Windows 10 (1809+) and Windows 11**, built with **C# / .NET 10 (LTS)** and **WinUI 3 (Windows App SDK)** Fluent Design.
 

@@ -20,7 +20,9 @@
               Padding="16,0,140,0"
               VerticalAlignment="Top">
             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <FontIcon Glyph="&#xE714;" FontSize="15" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                <Image Source="ms-appx:///Assets/dejavid-32.png"
+                       Width="20" Height="20"
+                       VerticalAlignment="Center" />
                 <TextBlock Text="DejaVid"
                            Style="{ThemeResource CaptionTextBlockStyle}"
                            FontWeight="SemiBold"

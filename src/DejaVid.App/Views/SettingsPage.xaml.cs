@@ -1,6 +1,7 @@
 using DejaVid.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 
@@ -13,11 +14,21 @@ public sealed partial class SettingsPage : Page
     public SettingsPage()
     {
         InitializeComponent();
+        ActualThemeChanged += (_, _) => UpdateAboutLogo();
         Loaded += async (_, _) =>
         {
+            UpdateAboutLogo();
             ViewModel.RefreshToolStatus();
             await ViewModel.RefreshCacheStatsAsync();
         };
+    }
+
+    private void UpdateAboutLogo()
+    {
+        var assetName = ActualTheme == ElementTheme.Dark
+            ? "dejavid-logo-dark.png"
+            : "dejavid-logo-light.png";
+        AboutLogoImage.Source = new BitmapImage(new Uri($"ms-appx:///Assets/{assetName}"));
     }
 
     private async void BrowseFfmpegFull_Click(object sender, RoutedEventArgs e)

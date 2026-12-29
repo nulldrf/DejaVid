@@ -32,6 +32,12 @@ public sealed partial class MainWindow : Window
         var appWindow = AppWindow;
         if (appWindow is null) return;
 
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "dejavid.ico");
+        if (File.Exists(iconPath))
+        {
+            appWindow.SetIcon(iconPath);
+        }
+
         if (appWindow.Presenter is OverlappedPresenter minPresenter)
         {
             minPresenter.PreferredMinimumWidth = SettingsStore.MinWindowWidth;
