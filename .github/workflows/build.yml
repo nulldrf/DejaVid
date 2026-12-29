@@ -62,7 +62,7 @@ jobs:
       - name: Run DejaVid.Core.Tests on Windows
         run: dotnet test tests/DejaVid.Core.Tests/DejaVid.Core.Tests.csproj -c Release --verbosity normal
 
-      - name: Publish self-contained WinUI 3 App (win-x64)
+      - name: Publish single-file self-contained WinUI 3 App (win-x64)
         run: >
           dotnet publish src/DejaVid.App/DejaVid.App.csproj
           -c Release
@@ -71,18 +71,30 @@ jobs:
           -p:Platform=x64
           -p:WindowsPackageType=None
           -p:WindowsAppSDKSelfContained=true
+          -p:PublishSingleFile=true
+          -p:IncludeAllContentForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:SatelliteResourceLanguages=en-US
+          -p:DebugType=none
+          -p:DebugSymbols=false
           -o dist/DejaVid-win-x64
 
-      - name: Verify ready-to-test package contents
+      - name: Verify single-EXE output and create clean zip
         shell: pwsh
         run: |
-          if (-not (Test-Path "dist/DejaVid-win-x64/DejaVid.exe")) {
+          Write-Host "Publish directory contents:"
+          $items = Get-ChildItem -Path "dist/DejaVid-win-x64" -Recurse
+          $items | Select-Object FullName, Length | Format-Table -AutoSize
+          $exePath = "dist/DejaVid-win-x64/DejaVid.exe"
+          if (-not (Test-Path $exePath)) {
             throw "DejaVid.exe was not found in publish output!"
           }
-          if (-not (Test-Path "dist/DejaVid-win-x64/Tools/ffmpeg-lite/ffmpeg.exe")) {
-            throw "Bundled ffmpeg.exe was not found in publish output!"
+          $extraItems = Get-ChildItem -Path "dist/DejaVid-win-x64" | Where-Object { $_.Name -ne "DejaVid.exe" }
+          if ($extraItems.Count -gt 0) {
+            Write-Warning "Found extra files beside DejaVid.exe: $($extraItems.Name -join ', ')"
+            throw "Expected only DejaVid.exe in single-file publish output!"
           }
-          Compress-Archive -Path "dist/DejaVid-win-x64/*" -DestinationPath "DejaVid-win-x64.zip" -Force
+          Compress-Archive -Path $exePath -DestinationPath "DejaVid-win-x64.zip" -Force
           Get-Item "DejaVid-win-x64.zip" | Format-List Name, Length
 
       - name: Upload Ready-to-Test Windows Zip Artifact
