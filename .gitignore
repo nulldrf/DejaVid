@@ -1,0 +1,28 @@
+# .NET & Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+TestResults/
+*.trx
+*.coverage
+
+# Rider / VS Code
+.idea/
+.vscode/
+
+# DejaVid local runtime data & bundled binaries
+*.db
+*.db-shm
+*.db-wal
+src/DejaVid.App/Tools/ffmpeg-lite/*.exe
+src/DejaVid.App/Tools/ffmpeg-full/*.exe
+src/DejaVid.App/Tools/fpcalc/*.exe
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

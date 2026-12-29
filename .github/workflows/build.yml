@@ -1,0 +1,103 @@
+name: Build, Test & Package DejaVid
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  core-tests-linux:
+    name: Core Engine Tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install ffmpeg for real video tests
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Run DejaVid.Core.Tests
+        run: dotnet test tests/DejaVid.Core.Tests/DejaVid.Core.Tests.csproj -c Release --verbosity normal
+
+  windows-portable-build:
+    name: Build Ready-to-Test Windows 10/11 App (x64)
+    runs-on: windows-latest
+    needs: core-tests-linux
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Bundle Windows ffmpeg into Tools/ffmpeg-lite for ready-to-test package
+        shell: pwsh
+        run: |
+          $toolsDir = "src/DejaVid.App/Tools/ffmpeg-lite"
+          New-Item -ItemType Directory -Force -Path $toolsDir | Out-Null
+          $zipPath = "$env:TEMP/ffmpeg-essentials.zip"
+          $extractDir = "$env:TEMP/ffmpeg-essentials"
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $zipPath
+          Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+          $ffmpegExe = Get-ChildItem -Path $extractDir -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
+          $ffprobeExe = Get-ChildItem -Path $extractDir -Recurse -Filter "ffprobe.exe" | Select-Object -First 1
+          Copy-Item $ffmpegExe.FullName (Join-Path $toolsDir "ffmpeg.exe") -Force
+          if ($ffprobeExe) {
+            Copy-Item $ffprobeExe.FullName (Join-Path $toolsDir "ffprobe.exe") -Force
+          }
+          $absTools = (Resolve-Path $toolsDir).Path
+          echo "$absTools" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Run DejaVid.Core.Tests on Windows
+        run: dotnet test tests/DejaVid.Core.Tests/DejaVid.Core.Tests.csproj -c Release --verbosity normal
+
+      - name: Publish self-contained WinUI 3 App (win-x64)
+        run: >
+          dotnet publish src/DejaVid.App/DejaVid.App.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:Platform=x64
+          -p:WindowsPackageType=None
+          -p:WindowsAppSDKSelfContained=true
+          -o dist/DejaVid-win-x64
+
+      - name: Verify ready-to-test package contents
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "dist/DejaVid-win-x64/DejaVid.exe")) {
+            throw "DejaVid.exe was not found in publish output!"
+          }
+          if (-not (Test-Path "dist/DejaVid-win-x64/Tools/ffmpeg-lite/ffmpeg.exe")) {
+            throw "Bundled ffmpeg.exe was not found in publish output!"
+          }
+          Compress-Archive -Path "dist/DejaVid-win-x64/*" -DestinationPath "DejaVid-win-x64.zip" -Force
+          Get-Item "DejaVid-win-x64.zip" | Format-List Name, Length
+
+      - name: Upload Ready-to-Test Windows Zip Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DejaVid-win-x64
+          path: DejaVid-win-x64.zip
+          retention-days: 30
+
+      - name: Publish GitHub Release on version tags (v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          gh release create "${{ github.ref_name }}"
+          DejaVid-win-x64.zip
+          --title "DejaVid ${{ github.ref_name }}"
+          --notes "Self-contained Windows 10 (1809+) & Windows 11 portable build (x64) with bundled ffmpeg. Extract and run DejaVid.exe."

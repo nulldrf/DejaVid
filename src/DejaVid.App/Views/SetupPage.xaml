@@ -1,0 +1,210 @@
+<Page
+    x:Class="DejaVid.App.Views.SetupPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid MaxWidth="1120" HorizontalAlignment="Stretch" RowSpacing="16">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup>
+                    <VisualState x:Name="WideState">
+                        <VisualState.StateTriggers>
+                            <AdaptiveTrigger MinWindowWidth="980" />
+                        </VisualState.StateTriggers>
+                        <VisualState.Setters>
+                            <Setter Target="RightOptionsCol.Width" Value="*" />
+                            <Setter Target="OptionsGrid.ColumnSpacing" Value="16" />
+                            <Setter Target="RightOptionsPanel.(Grid.Row)" Value="0" />
+                            <Setter Target="RightOptionsPanel.(Grid.Column)" Value="1" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="NarrowState">
+                        <VisualState.StateTriggers>
+                            <AdaptiveTrigger MinWindowWidth="0" />
+                        </VisualState.StateTriggers>
+                        <VisualState.Setters>
+                            <Setter Target="RightOptionsCol.Width" Value="0" />
+                            <Setter Target="OptionsGrid.ColumnSpacing" Value="0" />
+                            <Setter Target="RightOptionsPanel.(Grid.Row)" Value="1" />
+                            <Setter Target="RightOptionsPanel.(Grid.Column)" Value="0" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Grid Grid.Row="0" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="Scan Setup" Style="{ThemeResource TitleTextBlockStyle}" />
+                    <TextBlock Text="Choose folders, optional detection modes, scan range, and hardware decode mode."
+                               TextWrapping="WrapWholeWords"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <Button Grid.Column="1"
+                        Content="Start Scan"
+                        Style="{ThemeResource AccentButtonStyle}"
+                        Command="{x:Bind ViewModel.StartScanCommand}"
+                        VerticalAlignment="Center" />
+            </Grid>
+
+            <!-- Folders Card (Supports Drag & Drop) -->
+            <Border Grid.Row="1"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="16"
+                    AllowDrop="True" DragOver="FoldersCard_DragOver" Drop="FoldersCard_Drop">
+                <StackPanel Spacing="12">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Folders to Scan" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="Drag &amp; drop Windows folders here or click Add Folder."
+                                       FontSize="12"
+                                       TextWrapping="WrapWholeWords"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="+ Add Folder" VerticalAlignment="Center" Click="AddFolder_Click" />
+                    </Grid>
+
+                    <ListView ItemsSource="{x:Bind ViewModel.Folders}" SelectionMode="None" MaxHeight="180">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="4,2" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{x:Bind}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <Button Grid.Column="1" Content="Remove" Tag="{x:Bind}" Click="RemoveFolder_Click" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <ToggleSwitch Header="Include subfolders recursively"
+                                  IsOn="{x:Bind ViewModel.IncludeSubfolders, Mode=TwoWay}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Adaptive 2-Column (Wide) / 1-Column (Narrow) Options Grid -->
+            <Grid x:Name="OptionsGrid" Grid.Row="2" ColumnSpacing="16" RowSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="RightOptionsCol" Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Left: Detection Modes Card -->
+                <Border Grid.Row="0" Grid.Column="0"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1" CornerRadius="8" Padding="16"
+                        VerticalAlignment="Top">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Detection Modes" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                        <ToggleSwitch Header="Exact Duplicates (instant byte match)"
+                                      IsOn="{x:Bind ViewModel.EnableExactMatch, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Visual Match (4K ↔ 540p, renamed, re-encoded)"
+                                      IsOn="{x:Bind ViewModel.EnableVisualMatch, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Mirrored / Flipped Check"
+                                      IsOn="{x:Bind ViewModel.EnableMirroredCheck, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Watermark-Tolerant Mode (crops outer 10% border)"
+                                      IsOn="{x:Bind ViewModel.EnableWatermarkTolerant, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Trimmed / Partial Clip Match (slower sliding window)"
+                                      IsOn="{x:Bind ViewModel.EnableTrimmedClipMatch, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Audio Fingerprint Match (requires fpcalc)"
+                                      IsOn="{x:Bind ViewModel.EnableAudioFingerprint, Mode=TwoWay}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Right: Scan Time Range + Decode / Threshold / Keep Priority -->
+                <StackPanel x:Name="RightOptionsPanel" Grid.Row="0" Grid.Column="1" Spacing="16">
+                    <!-- Scan Time Range Card -->
+                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="16">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Scan Time Range" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <ComboBox Header="Region"
+                                      HorizontalAlignment="Stretch"
+                                      SelectedIndex="{x:Bind ViewModel.SelectedTimeRangeIndex, Mode=TwoWay}">
+                                <ComboBoxItem Content="Full Video (Default)" />
+                                <ComboBoxItem Content="Start After (mm:ss → End)" />
+                                <ComboBoxItem Content="Custom Range (Start → End)" />
+                            </ComboBox>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0"
+                                         Header="Start (mm:ss)"
+                                         Text="{x:Bind ViewModel.StartTimeText, Mode=TwoWay}"
+                                         Visibility="{x:Bind ViewModel.IsStartTimeVisible, Mode=OneWay}" />
+                                <TextBox Grid.Column="1"
+                                         Header="End (mm:ss)"
+                                         Text="{x:Bind ViewModel.EndTimeText, Mode=TwoWay}"
+                                         Visibility="{x:Bind ViewModel.IsEndTimeVisible, Mode=OneWay}" />
+                            </Grid>
+                            <ComboBox Header="If video is shorter than range"
+                                      HorizontalAlignment="Stretch"
+                                      SelectedIndex="{x:Bind ViewModel.SelectedShortBehaviorIndex, Mode=TwoWay}"
+                                      Visibility="{x:Bind ViewModel.IsShortBehaviorVisible, Mode=OneWay}">
+                                <ComboBoxItem Content="Fall back to full video" />
+                                <ComboBoxItem Content="Skip video" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Decode Mode, Threshold & Keep Priority -->
+                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="16">
+                        <StackPanel Spacing="12">
+                            <ComboBox Header="Decode Mode (video frame decoding)"
+                                      HorizontalAlignment="Stretch"
+                                      SelectedIndex="{x:Bind ViewModel.SelectedDecodeModeIndex, Mode=TwoWay}">
+                                <ComboBoxItem Content="Auto (GPU d3d11va with CPU fallback)" />
+                                <ComboBoxItem Content="CPU Only (software decode)" />
+                                <ComboBoxItem Content="GPU Preferred (d3d11va / hardware)" />
+                            </ComboBox>
+                            <Slider Header="Similarity Threshold (%)"
+                                    HorizontalAlignment="Stretch"
+                                    Minimum="85" Maximum="99" StepFrequency="1"
+                                    Value="{x:Bind ViewModel.SimilarityThresholdPercent, Mode=TwoWay}" />
+                            <ComboBox Header="Keep Priority"
+                                      HorizontalAlignment="Stretch"
+                                      SelectedIndex="{x:Bind ViewModel.SelectedKeepPriorityIndex, Mode=TwoWay}">
+                                <ComboBoxItem Content="Highest Resolution → Bitrate → FPS" />
+                                <ComboBoxItem Content="Largest File Size" />
+                                <ComboBoxItem Content="Newest Modified" />
+                                <ComboBoxItem Content="Oldest Modified" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </ScrollViewer>
+</Page>
