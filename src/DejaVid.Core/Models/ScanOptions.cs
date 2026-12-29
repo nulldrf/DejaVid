@@ -145,18 +145,29 @@ public sealed record ScanOptions
     public double TrimmedSampleIntervalSeconds { get; init; } = 2.5;
     public int TrimmedMaxFrames { get; init; } = 32;
 
-    // Region & hardware
+    // Region, hardware & performance
     public ScanTimeRange TimeRange { get; init; } = ScanTimeRange.Full;
     public DecodeMode DecodeMode { get; init; } = DecodeMode.Auto;
     public KeepPriority KeepPriority { get; init; } = KeepPriority.HighestQuality;
     public int MaxConcurrency { get; init; } = Math.Max(1, Environment.ProcessorCount / 2);
+    public bool UseLowProcessPriority { get; init; } = true;
 
-    // Paths
+    // Filters & exclusions
+    public double MinDurationSeconds { get; init; } = 0;
+    public long MinFileSizeBytes { get; init; } = 0;
+    public IReadOnlyList<string> ExcludedFolderNames { get; init; } = DefaultExcludedFolderNames;
+    public IReadOnlyList<string> IncludedExtensions { get; init; } = Array.Empty<string>();
+
+    // Paths & output
+    public bool GenerateThumbnails { get; init; } = true;
     public string? CacheDatabasePath { get; init; }
     public string? ThumbnailCacheDirectory { get; init; }
     public string? CustomFfmpegLitePath { get; init; }
     public string? CustomFfmpegFullPath { get; init; }
     public string? CustomFpcalcPath { get; init; }
+
+    public static readonly IReadOnlyList<string> DefaultExcludedFolderNames =
+        ["_quarantine", "$RECYCLE.BIN", "System Volume Information"];
 
     public string BuildFingerprintOptionsKey()
     {

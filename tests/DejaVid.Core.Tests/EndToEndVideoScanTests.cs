@@ -298,4 +298,34 @@ public sealed class EndToEndVideoScanTests : IDisposable
         Assert.Equal(MatchKind.Trimmed, result.Groups[0].MatchKind);
         Assert.Equal(2, result.Groups[0].Items.Count);
     }
+
+    [Fact]
+    public async Task Scanner_MinDurationAndDisableThumbnails_AreRespected()
+    {
+        var vidDir = Path.Combine(_tempDir, "adv_filter");
+        var thumbDir = Path.Combine(_tempDir, "adv_thumbs");
+        Directory.CreateDirectory(vidDir);
+
+        var shortA = Path.Combine(vidDir, "short_a.mp4");
+        var shortB = Path.Combine(vidDir, "short_b.mp4");
+        await RunFfmpegAsync("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24:duration=2", "-c:v", "libx264", "-preset", "ultrafast", shortA);
+        await RunFfmpegAsync("-i", shortA, "-vf", "scale=480:270", "-c:v", "libx264", "-preset", "ultrafast", shortB);
+
+        var scanner = new DejaVidScanner();
+
+        // MinDurationSeconds = 5 skips both 2s clips -> 0 groups and no thumbnails
+        var skipped = await scanner.ScanAsync(new ScanOptions
+        {
+            Folders = [vidDir],
+            EnableExactMatch = false,
+            EnableVisualMatch = true,
+            MinDurationSeconds = 5,
+            GenerateThumbnails = false,
+            ThumbnailCacheDirectory = thumbDir,
+            DecodeMode = DecodeMode.CpuOnly
+        });
+
+        Assert.Empty(skipped.Groups);
+        Assert.False(Directory.Exists(thumbDir));
+    }
 }

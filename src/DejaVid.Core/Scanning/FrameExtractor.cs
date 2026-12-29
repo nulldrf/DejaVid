@@ -106,6 +106,7 @@ public sealed class FrameExtractor
                     timestamps,
                     vf,
                     options.EnableMirroredCheck,
+                    options.UseLowProcessPriority,
                     cancellationToken).ConfigureAwait(false);
 
                 if (extracted is not null)
@@ -114,7 +115,7 @@ public sealed class FrameExtractor
                     video.FlipHashes = extracted.Value.FlipHashes;
                     video.UsedFallbackFullFfmpeg |= isFull;
 
-                    if (!string.IsNullOrWhiteSpace(options.ThumbnailCacheDirectory))
+                    if (options.GenerateThumbnails && !string.IsNullOrWhiteSpace(options.ThumbnailCacheDirectory))
                     {
                         video.ThumbnailStripPath = await TryGenerateThumbnailStripAsync(
                             ffmpegPath,
@@ -122,6 +123,7 @@ public sealed class FrameExtractor
                             timestamps,
                             options.BuildFingerprintOptionsKey(),
                             options.ThumbnailCacheDirectory,
+                            options.UseLowProcessPriority,
                             cancellationToken).ConfigureAwait(false);
                     }
 
@@ -140,6 +142,7 @@ public sealed class FrameExtractor
         double[] timestamps,
         string vf,
         bool computeMirrored,
+        bool useLowPriority,
         CancellationToken cancellationToken)
     {
         var hashes = new List<ulong>(timestamps.Length);
@@ -148,7 +151,7 @@ public sealed class FrameExtractor
         foreach (var ts in timestamps)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var raw = await ExtractSingleRawGrayFrameAsync(ffmpegPath, hwArgs, videoPath, ts, vf, cancellationToken)
+            var raw = await ExtractSingleRawGrayFrameAsync(ffmpegPath, hwArgs, videoPath, ts, vf, useLowPriority, cancellationToken)
                 .ConfigureAwait(false);
 
             if (raw is null)
@@ -179,6 +182,7 @@ public sealed class FrameExtractor
         string videoPath,
         double timestampSec,
         string vf,
+        bool useLowPriority,
         CancellationToken cancellationToken)
     {
         var psi = new ProcessStartInfo
@@ -218,6 +222,8 @@ public sealed class FrameExtractor
             return null;
         }
 
+        TryApplyPriority(process, useLowPriority);
+
         var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
         using var ms = new MemoryStream(PerceptualHasher.RawFrameBytes);
         await process.StandardOutput.BaseStream.CopyToAsync(ms, cancellationToken).ConfigureAwait(false);
@@ -238,6 +244,7 @@ public sealed class FrameExtractor
         double[] timestamps,
         string optionsKey,
         string thumbCacheDir,
+        bool useLowPriority,
         CancellationToken cancellationToken)
     {
         try
@@ -292,6 +299,7 @@ public sealed class FrameExtractor
             using var process = Process.Start(psi);
             if (process is not null)
             {
+                TryApplyPriority(process, useLowPriority);
                 _ = process.StandardError.ReadToEndAsync(cancellationToken);
                 await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
                 if (process.ExitCode == 0 && File.Exists(outPath) && new FileInfo(outPath).Length > 0)
@@ -328,6 +336,7 @@ public sealed class FrameExtractor
 
             using var fbProc = Process.Start(fallbackPsi);
             if (fbProc is null) return null;
+            TryApplyPriority(fbProc, useLowPriority);
             _ = fbProc.StandardError.ReadToEndAsync(cancellationToken);
             await fbProc.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
             return fbProc.ExitCode == 0 && File.Exists(outPath) ? outPath : null;
@@ -335,6 +344,19 @@ public sealed class FrameExtractor
         catch
         {
             return null;
+        }
+    }
+
+    private static void TryApplyPriority(Process process, bool useLowPriority)
+    {
+        if (!useLowPriority) return;
+        try
+        {
+            process.PriorityClass = ProcessPriorityClass.BelowNormal;
+        }
+        catch
+        {
+            // Ignore if process already exited or OS disallows priority change
         }
     }
 }

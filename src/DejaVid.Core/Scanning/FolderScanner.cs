@@ -23,14 +23,34 @@ public sealed class FolderScanner
         List<ScanWarning>? warnings = null,
         CancellationToken cancellationToken = default)
     {
+        return DiscoverVideos(new ScanOptions
+        {
+            Folders = folders.ToArray(),
+            IncludeSubfolders = includeSubfolders
+        }, warnings, cancellationToken);
+    }
+
+    public IReadOnlyList<VideoFile> DiscoverVideos(
+        ScanOptions options,
+        List<ScanWarning>? warnings = null,
+        CancellationToken cancellationToken = default)
+    {
         var comparer = OperatingSystem.IsWindows()
             ? StringComparer.OrdinalIgnoreCase
             : StringComparer.Ordinal;
 
+        var allowedExtensions = BuildExtensionSet(options.IncludedExtensions);
+        var excludedFolders = new HashSet<string>(
+            options.ExcludedFolderNames
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Select(n => n.Trim()),
+            StringComparer.OrdinalIgnoreCase);
+        var minFileSize = Math.Max(0, options.MinFileSizeBytes);
+
         var seen = new HashSet<string>(comparer);
         var results = new List<VideoFile>();
 
-        foreach (var rawFolder in folders)
+        foreach (var rawFolder in options.Folders)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(rawFolder))
@@ -45,15 +65,37 @@ public sealed class FolderScanner
                 continue;
             }
 
-            ScanDirectory(folder, includeSubfolders, seen, results, warnings, cancellationToken);
+            ScanDirectory(folder, options.IncludeSubfolders, allowedExtensions, excludedFolders, minFileSize, seen, results, warnings, cancellationToken);
         }
 
         return results;
     }
 
+    public static HashSet<string> BuildExtensionSet(IReadOnlyList<string>? customExtensions)
+    {
+        if (customExtensions is null || customExtensions.Count == 0)
+        {
+            return AllVideoExtensions;
+        }
+
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in customExtensions)
+        {
+            var trimmed = raw.Trim();
+            if (string.IsNullOrEmpty(trimmed)) continue;
+            if (!trimmed.StartsWith('.')) trimmed = "." + trimmed;
+            set.Add(trimmed);
+        }
+
+        return set.Count > 0 ? set : AllVideoExtensions;
+    }
+
     private static void ScanDirectory(
         string directory,
         bool recursive,
+        HashSet<string> allowedExtensions,
+        HashSet<string> excludedFolders,
+        long minFileSizeBytes,
         HashSet<string> seen,
         List<VideoFile> results,
         List<ScanWarning>? warnings,
@@ -76,7 +118,7 @@ public sealed class FolderScanner
         {
             cancellationToken.ThrowIfCancellationRequested();
             var ext = Path.GetExtension(filePath);
-            if (!AllVideoExtensions.Contains(ext))
+            if (!allowedExtensions.Contains(ext))
             {
                 continue;
             }
@@ -90,7 +132,7 @@ public sealed class FolderScanner
             try
             {
                 var info = new FileInfo(fullPath);
-                if (!info.Exists || info.Length == 0)
+                if (!info.Exists || info.Length == 0 || info.Length < minFileSizeBytes)
                 {
                     continue;
                 }
@@ -126,7 +168,13 @@ public sealed class FolderScanner
 
         foreach (var sub in subdirs)
         {
-            ScanDirectory(sub, recursive: true, seen, results, warnings, cancellationToken);
+            var dirName = Path.GetFileName(sub.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (!string.IsNullOrEmpty(dirName) && excludedFolders.Contains(dirName))
+            {
+                continue;
+            }
+
+            ScanDirectory(sub, recursive: true, allowedExtensions, excludedFolders, minFileSizeBytes, seen, results, warnings, cancellationToken);
         }
     }
 }

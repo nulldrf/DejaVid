@@ -33,7 +33,47 @@ public sealed partial class SettingsPage : Page
 
     private async void BrowseFfmpegFull_Click(object sender, RoutedEventArgs e)
     {
-        if (App.MainWindowInstance is null) return;
+        var path = await PickExeAsync();
+        if (path is not null)
+        {
+            ViewModel.CustomFfmpegFullPath = path;
+            ViewModel.RefreshToolStatus();
+            await ViewModel.SaveSettingsAsync();
+        }
+    }
+
+    private async void BrowseFpcalc_Click(object sender, RoutedEventArgs e)
+    {
+        var path = await PickExeAsync();
+        if (path is not null)
+        {
+            ViewModel.CustomFpcalcPath = path;
+            ViewModel.RefreshToolStatus();
+            await ViewModel.SaveSettingsAsync();
+        }
+    }
+
+    private async void ResetDefaults_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = "Reset advanced settings?",
+            Content = "This restores worker threads, matching/sampling values, exclusions, and thumbnail generation to their default settings. Your scan folders and tool paths are kept.",
+            PrimaryButtonText = "Reset Defaults",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            ViewModel.ResetAdvancedDefaults();
+        }
+    }
+
+    private static async Task<string?> PickExeAsync()
+    {
+        if (App.MainWindowInstance is null) return null;
 
         var picker = new FileOpenPicker();
         picker.FileTypeFilter.Add(".exe");
@@ -41,11 +81,6 @@ public sealed partial class SettingsPage : Page
         InitializeWithWindow.Initialize(picker, hwnd);
 
         var file = await picker.PickSingleFileAsync();
-        if (file is not null)
-        {
-            ViewModel.CustomFfmpegFullPath = file.Path;
-            ViewModel.RefreshToolStatus();
-            await ViewModel.SaveSettingsAsync();
-        }
+        return file?.Path;
     }
 }

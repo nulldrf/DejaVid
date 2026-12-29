@@ -218,4 +218,88 @@ public class ScanTimeRangeAndKeepTests
             if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
         }
     }
+
+    [Fact]
+    public void FolderScanner_RespectsExcludedFoldersExtensionsAndMinFileSize()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"dejavid_filter_{Guid.NewGuid():N}");
+        var keepDir = Path.Combine(root, "keep");
+        var quarantineDir = Path.Combine(root, "_quarantine");
+        Directory.CreateDirectory(keepDir);
+        Directory.CreateDirectory(quarantineDir);
+
+        try
+        {
+            var bigMp4 = Path.Combine(keepDir, "big.mp4");
+            var tinyMp4 = Path.Combine(keepDir, "tiny.mp4");
+            var bigMkv = Path.Combine(keepDir, "big.mkv");
+            var quarantinedMp4 = Path.Combine(quarantineDir, "skip_me.mp4");
+
+            File.WriteAllBytes(bigMp4, new byte[4096]);
+            File.WriteAllBytes(tinyMp4, new byte[128]);
+            File.WriteAllBytes(bigMkv, new byte[4096]);
+            File.WriteAllBytes(quarantinedMp4, new byte[4096]);
+
+            var scanner = new FolderScanner();
+            var found = scanner.DiscoverVideos(new ScanOptions
+            {
+                Folders = [root],
+                IncludeSubfolders = true,
+                ExcludedFolderNames = ["_quarantine"],
+                IncludedExtensions = ["mp4"],
+                MinFileSizeBytes = 1024
+            });
+
+            Assert.Single(found);
+            Assert.Equal(Path.GetFullPath(bigMp4), found[0].Path);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SettingsStore_ClampsOutOfRangeAdvancedSettings()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"dejavid_adv_{Guid.NewGuid():N}.json");
+        try
+        {
+            var raw = new DejaVid.Core.Storage.AppSettings
+            {
+                MaxConcurrency = 99,
+                DurationToleranceSeconds = 999,
+                KeyframeCount = 1,
+                TrimmedSampleIntervalSeconds = 0.01,
+                TrimmedMaxFrames = 500,
+                MinDurationSeconds = -5,
+                MinFileSizeMb = 9999,
+                UseLowProcessPriority = false,
+                GenerateThumbnails = false,
+                CustomFpcalcPath = @"C:\Tools\fpcalc.exe",
+                ExcludedFolderNamesText = "_quarantine, temp",
+                IncludedExtensionsText = ".mp4, .mkv"
+            };
+
+            DejaVid.Core.Storage.SettingsStore.SaveSync(raw, path);
+            var loaded = DejaVid.Core.Storage.SettingsStore.LoadSync(path);
+
+            Assert.Equal(16, loaded.MaxConcurrency);
+            Assert.Equal(15.0, loaded.DurationToleranceSeconds);
+            Assert.Equal(3, loaded.KeyframeCount);
+            Assert.Equal(0.5, loaded.TrimmedSampleIntervalSeconds);
+            Assert.Equal(120, loaded.TrimmedMaxFrames);
+            Assert.Equal(0, loaded.MinDurationSeconds);
+            Assert.Equal(500, loaded.MinFileSizeMb);
+            Assert.False(loaded.UseLowProcessPriority);
+            Assert.False(loaded.GenerateThumbnails);
+            Assert.Equal(@"C:\Tools\fpcalc.exe", loaded.CustomFpcalcPath);
+            Assert.Equal("_quarantine, temp", loaded.ExcludedFolderNamesText);
+            Assert.Equal(".mp4, .mkv", loaded.IncludedExtensionsText);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
 }

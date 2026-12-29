@@ -87,7 +87,7 @@ public sealed class DejaVidScanner
             StatusNote = "Scanning selected folders for videos..."
         });
 
-        var videos = _folderScanner.DiscoverVideos(options.Folders, options.IncludeSubfolders, warnings, cancellationToken);
+        var videos = _folderScanner.DiscoverVideos(options, warnings, cancellationToken);
         if (videos.Count == 0)
         {
             sw.Stop();
@@ -216,7 +216,15 @@ public sealed class DejaVidScanner
                             }
                         }
 
-                        if (needVisual && !cachedFingerprintFlags[entry.Index] && video.DurationSec > 0 && tools.HasAnyFfmpeg)
+                        var belowMinDuration = options.MinDurationSeconds > 0
+                            && video.DurationSec > 0
+                            && video.DurationSec < options.MinDurationSeconds;
+
+                        if (belowMinDuration)
+                        {
+                            logEntry = new ScanLogEntry("SKIP", $"Skipped {video.FileName} ({video.DurationSec:0.1}s < {options.MinDurationSeconds:0.#}s min)");
+                        }
+                        else if (needVisual && !cachedFingerprintFlags[entry.Index] && video.DurationSec > 0 && tools.HasAnyFfmpeg)
                         {
                             var okFrames = await _frameExtractor
                                 .ExtractVisualFingerprintAsync(video, options, tools, ct)
@@ -243,7 +251,7 @@ public sealed class DejaVidScanner
                             logEntry = new ScanLogEntry("CACHE", $"Reused cached fingerprint for {video.FileName}");
                         }
 
-                        if (needAudio && video.AudioFingerprint.Length == 0)
+                        if (!belowMinDuration && needAudio && video.AudioFingerprint.Length == 0)
                         {
                             if (tools.HasFpcalc)
                             {
@@ -288,6 +296,10 @@ public sealed class DejaVidScanner
             }
 
             // 4. Stage 3 — Matching & Keep Recommendations
+            var eligibleVideos = options.MinDurationSeconds > 0
+                ? videos.Where(v => v.DurationSec <= 0 || v.DurationSec >= options.MinDurationSeconds).ToList()
+                : videos;
+
             progress?.Report(new ScanProgress
             {
                 Stage = ScanStage.Matching,
@@ -295,10 +307,10 @@ public sealed class DejaVidScanner
                 TotalCount = videos.Count,
                 CacheHits = cacheHits,
                 StatusNote = "Comparing fingerprints and grouping duplicates...",
-                LogEntry = new ScanLogEntry("MATCH", $"Comparing {videos.Count} indexed videos...")
+                LogEntry = new ScanLogEntry("MATCH", $"Comparing {eligibleVideos.Count} eligible videos...")
             });
 
-            var groups = _matcher.Match(videos, options);
+            var groups = _matcher.Match(eligibleVideos, options);
             warnings.AddRange(concurrentWarnings);
 
             sw.Stop();

@@ -26,8 +26,22 @@ public sealed class AppSettings
 
     // Tools & cleanup paths
     public string CustomFfmpegFullPath { get; set; } = string.Empty;
+    public string CustomFpcalcPath { get; set; } = string.Empty;
     public string LastQuarantineFolder { get; set; } = string.Empty;
     public string LastBrowseFolder { get; set; } = string.Empty;
+
+    // Advanced performance, sampling & filtering settings
+    public int MaxConcurrency { get; set; } = 0; // 0 = Auto (ProcessorCount / 2)
+    public bool UseLowProcessPriority { get; set; } = true;
+    public double DurationToleranceSeconds { get; set; } = 2.5;
+    public int KeyframeCount { get; set; } = 5;
+    public double TrimmedSampleIntervalSeconds { get; set; } = 2.5;
+    public int TrimmedMaxFrames { get; set; } = 32;
+    public double MinDurationSeconds { get; set; } = 0;
+    public double MinFileSizeMb { get; set; } = 0;
+    public string ExcludedFolderNamesText { get; set; } = "_quarantine, $RECYCLE.BIN, System Volume Information";
+    public string IncludedExtensionsText { get; set; } = string.Empty;
+    public bool GenerateThumbnails { get; set; } = true;
 
     // Remembered Window & UI layout state
     public int WindowWidth { get; set; } = 1180;
@@ -127,5 +141,12 @@ public static class SettingsStore
         settings.WindowWidth = Math.Max(MinWindowWidth, settings.WindowWidth);
         settings.WindowHeight = Math.Max(MinWindowHeight, settings.WindowHeight);
         settings.SimilarityThresholdPercent = Math.Clamp(settings.SimilarityThresholdPercent, 85, 99);
+        settings.MaxConcurrency = Math.Clamp(settings.MaxConcurrency, 0, 16);
+        settings.DurationToleranceSeconds = Math.Clamp(settings.DurationToleranceSeconds, 0.5, 15.0);
+        settings.KeyframeCount = Math.Clamp(settings.KeyframeCount, 3, 15);
+        settings.TrimmedSampleIntervalSeconds = Math.Clamp(settings.TrimmedSampleIntervalSeconds, 0.5, 10.0);
+        settings.TrimmedMaxFrames = Math.Clamp(settings.TrimmedMaxFrames, 8, 120);
+        settings.MinDurationSeconds = Math.Clamp(settings.MinDurationSeconds, 0, 600);
+        settings.MinFileSizeMb = Math.Clamp(settings.MinFileSizeMb, 0, 500);
     }
 }

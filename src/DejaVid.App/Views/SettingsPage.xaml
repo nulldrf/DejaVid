@@ -9,7 +9,7 @@
         <StackPanel Padding="24,16,24,24" Spacing="16" HorizontalAlignment="Stretch">
             <StackPanel Spacing="2">
                 <TextBlock Text="Settings" Style="{ThemeResource TitleTextBlockStyle}" />
-                <TextBlock Text="Configure the hybrid ffmpeg-lite / ffmpeg-full engine, cache, and preferences."
+                <TextBlock Text="Configure the hybrid media engine, advanced scan tuning, cache, and preferences."
                            TextWrapping="WrapWholeWords"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
@@ -48,26 +48,240 @@
                 </StackPanel>
             </Border>
 
-            <!-- SQLite Cache -->
-            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16">
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
-                        <TextBlock Text="SQLite Fingerprint Cache" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Text="{x:Bind ViewModel.CacheStatsLabel, Mode=OneWay}"
+            <!-- Advanced: Performance & Drives -->
+            <Expander HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch"
+                      IsExpanded="False">
+                <Expander.Header>
+                    <StackPanel Padding="0,8" Spacing="2">
+                        <TextBlock Text="Performance &amp; Drives" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="Tune worker threads for HDD vs. SSD, background CPU priority, and thumbnail previews."
+                                   FontSize="12"
                                    TextWrapping="WrapWholeWords"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
-                    <Button Grid.Column="1"
-                            Content="Clear Cache"
-                            VerticalAlignment="Center"
-                            Command="{x:Bind ViewModel.ClearCacheCommand}" />
-                </Grid>
+                </Expander.Header>
+                <Expander.Content>
+                    <StackPanel Spacing="14" HorizontalAlignment="Stretch">
+                        <StackPanel Spacing="4">
+                            <Grid>
+                                <TextBlock Text="Worker Threads (0 = Auto, 1–2 recommended for HDD, 4+ for SSD)"
+                                           TextWrapping="WrapWholeWords" />
+                                <TextBlock Text="{x:Bind ViewModel.WorkerThreadsLabel, Mode=OneWay}"
+                                           HorizontalAlignment="Right"
+                                           FontWeight="SemiBold"
+                                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            </Grid>
+                            <Slider Minimum="0" Maximum="16" StepFrequency="1"
+                                    HorizontalAlignment="Stretch"
+                                    Value="{x:Bind ViewModel.MaxConcurrencySetting, Mode=TwoWay}" />
+                        </StackPanel>
+
+                        <ToggleSwitch Header="Background process priority (Below Normal)"
+                                      OnContent="Below Normal (keeps Windows responsive)"
+                                      OffContent="Normal (maximum speed)"
+                                      IsOn="{x:Bind ViewModel.UseLowProcessPriority, Mode=TwoWay}" />
+
+                        <ToggleSwitch Header="Generate 3-frame preview thumbnail strips"
+                                      OnContent="On (visual side-by-side strips in Results)"
+                                      OffContent="Off (faster scans, less disk cache)"
+                                      IsOn="{x:Bind ViewModel.GenerateThumbnails, Mode=TwoWay}" />
+                    </StackPanel>
+                </Expander.Content>
+            </Expander>
+
+            <!-- Advanced: Matching & Sampling -->
+            <Expander HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch"
+                      IsExpanded="False">
+                <Expander.Header>
+                    <StackPanel Padding="0,8" Spacing="2">
+                        <TextBlock Text="Matching &amp; Sampling" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="Fine-tune duration tolerance, keyframes per video, trimmed clip density, and minimum duration/size filters."
+                                   FontSize="12"
+                                   TextWrapping="WrapWholeWords"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Expander.Header>
+                <Expander.Content>
+                    <StackPanel Spacing="14" HorizontalAlignment="Stretch">
+                        <StackPanel Spacing="4">
+                            <Grid>
+                                <TextBlock Text="Duration Tolerance (max length difference for standard visual matches)"
+                                           TextWrapping="WrapWholeWords" />
+                                <TextBlock Text="{x:Bind ViewModel.DurationToleranceLabel, Mode=OneWay}"
+                                           HorizontalAlignment="Right"
+                                           FontWeight="SemiBold"
+                                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            </Grid>
+                            <Slider Minimum="0.5" Maximum="15.0" StepFrequency="0.5"
+                                    HorizontalAlignment="Stretch"
+                                    Value="{x:Bind ViewModel.DurationToleranceSeconds, Mode=TwoWay}" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <Grid>
+                                <TextBlock Text="Keyframes per Video (standard visual mode)"
+                                           TextWrapping="WrapWholeWords" />
+                                <TextBlock Text="{x:Bind ViewModel.KeyframeCountLabel, Mode=OneWay}"
+                                           HorizontalAlignment="Right"
+                                           FontWeight="SemiBold"
+                                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            </Grid>
+                            <Slider Minimum="3" Maximum="15" StepFrequency="1"
+                                    HorizontalAlignment="Stretch"
+                                    Value="{x:Bind ViewModel.KeyframeCount, Mode=TwoWay}" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <Grid>
+                                <TextBlock Text="Trimmed Clip Sample Interval (smaller = finer alignment, slower)"
+                                           TextWrapping="WrapWholeWords" />
+                                <TextBlock Text="{x:Bind ViewModel.TrimmedIntervalLabel, Mode=OneWay}"
+                                           HorizontalAlignment="Right"
+                                           FontWeight="SemiBold"
+                                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            </Grid>
+                            <Slider Minimum="0.5" Maximum="10.0" StepFrequency="0.5"
+                                    HorizontalAlignment="Stretch"
+                                    Value="{x:Bind ViewModel.TrimmedSampleIntervalSeconds, Mode=TwoWay}" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <Grid>
+                                <TextBlock Text="Trimmed Clip Max Frames Cap"
+                                           TextWrapping="WrapWholeWords" />
+                                <TextBlock Text="{x:Bind ViewModel.TrimmedMaxFramesLabel, Mode=OneWay}"
+                                           HorizontalAlignment="Right"
+                                           FontWeight="SemiBold"
+                                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            </Grid>
+                            <Slider Minimum="8" Maximum="120" StepFrequency="4"
+                                    HorizontalAlignment="Stretch"
+                                    Value="{x:Bind ViewModel.TrimmedMaxFrames, Mode=TwoWay}" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <Grid>
+                                <TextBlock Text="Skip Videos Shorter Than"
+                                           TextWrapping="WrapWholeWords" />
+                                <TextBlock Text="{x:Bind ViewModel.MinDurationLabel, Mode=OneWay}"
+                                           HorizontalAlignment="Right"
+                                           FontWeight="SemiBold"
+                                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            </Grid>
+                            <Slider Minimum="0" Maximum="600" StepFrequency="5"
+                                    HorizontalAlignment="Stretch"
+                                    Value="{x:Bind ViewModel.MinDurationSeconds, Mode=TwoWay}" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <Grid>
+                                <TextBlock Text="Skip Files Smaller Than"
+                                           TextWrapping="WrapWholeWords" />
+                                <TextBlock Text="{x:Bind ViewModel.MinFileSizeLabel, Mode=OneWay}"
+                                           HorizontalAlignment="Right"
+                                           FontWeight="SemiBold"
+                                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            </Grid>
+                            <Slider Minimum="0" Maximum="500" StepFrequency="5"
+                                    HorizontalAlignment="Stretch"
+                                    Value="{x:Bind ViewModel.MinFileSizeMb, Mode=TwoWay}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Expander.Content>
+            </Expander>
+
+            <!-- Advanced: Exclusions & Extra Tools -->
+            <Expander HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch"
+                      IsExpanded="False">
+                <Expander.Header>
+                    <StackPanel Padding="0,8" Spacing="2">
+                        <TextBlock Text="Exclusions &amp; Extra Tools" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="Exclude folder names, filter extensions, configure fpcalc.exe, or reset defaults."
+                                   FontSize="12"
+                                   TextWrapping="WrapWholeWords"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Expander.Header>
+                <Expander.Content>
+                    <StackPanel Spacing="14" HorizontalAlignment="Stretch">
+                        <TextBox Header="Excluded folder names (comma-separated)"
+                                 PlaceholderText="_quarantine, $RECYCLE.BIN, System Volume Information"
+                                 HorizontalAlignment="Stretch"
+                                 Text="{x:Bind ViewModel.ExcludedFolderNamesText, Mode=TwoWay}" />
+
+                        <TextBox Header="Included video extensions (leave blank for all supported formats)"
+                                 PlaceholderText="e.g. .mp4, .mkv, .webm, .mov"
+                                 HorizontalAlignment="Stretch"
+                                 Text="{x:Bind ViewModel.IncludedExtensionsText, Mode=TwoWay}" />
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{x:Bind ViewModel.FpcalcStatus, Mode=OneWay}"
+                                       FontSize="12"
+                                       TextWrapping="WrapWholeWords"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0"
+                                         Header="Optional fpcalc.exe path (Chromaprint audio fingerprinting)"
+                                         MinWidth="0"
+                                         HorizontalAlignment="Stretch"
+                                         Text="{x:Bind ViewModel.CustomFpcalcPath, Mode=TwoWay}" />
+                                <Button Grid.Column="1" Content="Browse..." VerticalAlignment="Bottom" Click="BrowseFpcalc_Click" />
+                            </Grid>
+                        </StackPanel>
+
+                        <Button Content="Reset Advanced Settings to Defaults"
+                                HorizontalAlignment="Left"
+                                Click="ResetDefaults_Click" />
+                    </StackPanel>
+                </Expander.Content>
+            </Expander>
+
+            <!-- Cache & Storage -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="14">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="SQLite Fingerprint Cache" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.CacheStatsLabel, Mode=OneWay}"
+                                       TextWrapping="WrapWholeWords"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Content="Clear Cache"
+                                VerticalAlignment="Center"
+                                Command="{x:Bind ViewModel.ClearCacheCommand}" />
+                    </Grid>
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="Thumbnail Preview Cache" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.ThumbnailCacheStatsLabel, Mode=OneWay}"
+                                       TextWrapping="WrapWholeWords"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Content="Clear Thumbnails"
+                                VerticalAlignment="Center"
+                                Command="{x:Bind ViewModel.ClearThumbnailCacheCommand}" />
+                    </Grid>
+                </StackPanel>
             </Border>
 
             <!-- About & License -->

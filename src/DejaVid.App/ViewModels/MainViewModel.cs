@@ -67,13 +67,29 @@ public sealed partial class MainViewModel : ObservableObject
 
     // --- Settings & Remembered Window State properties ---
     [ObservableProperty] private string customFfmpegFullPath = string.Empty;
+    [ObservableProperty] private string customFpcalcPath = string.Empty;
     [ObservableProperty] private string lastQuarantineFolder = string.Empty;
     [ObservableProperty] private string lastBrowseFolder = string.Empty;
     [ObservableProperty] private string ffmpegLiteStatus = "Checking...";
     [ObservableProperty] private string ffmpegFullStatus = "Not installed";
+    [ObservableProperty] private string fpcalcStatus = "Not installed (optional for Audio Fingerprint)";
     [ObservableProperty] private bool isDownloadingFfmpeg;
     [ObservableProperty] private double ffmpegDownloadProgress;
     [ObservableProperty] private string cacheStatsLabel = "0 videos cached";
+    [ObservableProperty] private string thumbnailCacheStatsLabel = "0 thumbnails • 0 MB";
+
+    // --- Advanced Power-User Settings ---
+    [ObservableProperty] private double maxConcurrencySetting = 0; // 0 = Auto
+    [ObservableProperty] private bool useLowProcessPriority = true;
+    [ObservableProperty] private double durationToleranceSeconds = 2.5;
+    [ObservableProperty] private double keyframeCount = 5;
+    [ObservableProperty] private double trimmedSampleIntervalSeconds = 2.5;
+    [ObservableProperty] private double trimmedMaxFrames = 32;
+    [ObservableProperty] private double minDurationSeconds = 0;
+    [ObservableProperty] private double minFileSizeMb = 0;
+    [ObservableProperty] private string excludedFolderNamesText = "_quarantine, $RECYCLE.BIN, System Volume Information";
+    [ObservableProperty] private string includedExtensionsText = string.Empty;
+    [ObservableProperty] private bool generateThumbnails = true;
 
     [ObservableProperty] private int windowWidth = 1180;
     [ObservableProperty] private int windowHeight = 780;
@@ -85,6 +101,18 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsStartTimeVisible => SelectedTimeRangeIndex >= 1;
     public bool IsEndTimeVisible => SelectedTimeRangeIndex == 2;
     public bool IsShortBehaviorVisible => SelectedTimeRangeIndex >= 1;
+
+    public string WorkerThreadsLabel => (int)Math.Round(MaxConcurrencySetting) <= 0
+        ? $"Auto ({Math.Max(1, Environment.ProcessorCount / 2)} threads)"
+        : $"{(int)Math.Round(MaxConcurrencySetting)} thread{((int)Math.Round(MaxConcurrencySetting) == 1 ? "" : "s")}" +
+          ((int)Math.Round(MaxConcurrencySetting) <= 2 ? " (HDD-friendly)" : "");
+
+    public string DurationToleranceLabel => $"±{DurationToleranceSeconds:0.0} sec";
+    public string KeyframeCountLabel => $"{(int)Math.Round(KeyframeCount)} frames / video";
+    public string TrimmedIntervalLabel => $"Every {TrimmedSampleIntervalSeconds:0.0} sec";
+    public string TrimmedMaxFramesLabel => $"Max {(int)Math.Round(TrimmedMaxFrames)} frames";
+    public string MinDurationLabel => MinDurationSeconds <= 0 ? "Off (scan all durations)" : $"Skip < {(int)Math.Round(MinDurationSeconds)} sec";
+    public string MinFileSizeLabel => MinFileSizeMb <= 0 ? "Off (scan all sizes)" : $"Skip < {(int)Math.Round(MinFileSizeMb)} MB";
 
     private bool _isLoadingSettings;
     private static readonly HashSet<string> PersistedPropertyNames = new(StringComparer.Ordinal)
@@ -104,8 +132,20 @@ public sealed partial class MainViewModel : ObservableObject
         nameof(SelectedDecodeModeIndex),
         nameof(SelectedKeepPriorityIndex),
         nameof(CustomFfmpegFullPath),
+        nameof(CustomFpcalcPath),
         nameof(LastQuarantineFolder),
         nameof(LastBrowseFolder),
+        nameof(MaxConcurrencySetting),
+        nameof(UseLowProcessPriority),
+        nameof(DurationToleranceSeconds),
+        nameof(KeyframeCount),
+        nameof(TrimmedSampleIntervalSeconds),
+        nameof(TrimmedMaxFrames),
+        nameof(MinDurationSeconds),
+        nameof(MinFileSizeMb),
+        nameof(ExcludedFolderNamesText),
+        nameof(IncludedExtensionsText),
+        nameof(GenerateThumbnails),
         nameof(IsNavPaneOpen),
         nameof(ActiveFilterTag)
     };
@@ -114,11 +154,34 @@ public sealed partial class MainViewModel : ObservableObject
     {
         PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(SelectedTimeRangeIndex))
+            switch (e.PropertyName)
             {
-                OnPropertyChanged(nameof(IsStartTimeVisible));
-                OnPropertyChanged(nameof(IsEndTimeVisible));
-                OnPropertyChanged(nameof(IsShortBehaviorVisible));
+                case nameof(SelectedTimeRangeIndex):
+                    OnPropertyChanged(nameof(IsStartTimeVisible));
+                    OnPropertyChanged(nameof(IsEndTimeVisible));
+                    OnPropertyChanged(nameof(IsShortBehaviorVisible));
+                    break;
+                case nameof(MaxConcurrencySetting):
+                    OnPropertyChanged(nameof(WorkerThreadsLabel));
+                    break;
+                case nameof(DurationToleranceSeconds):
+                    OnPropertyChanged(nameof(DurationToleranceLabel));
+                    break;
+                case nameof(KeyframeCount):
+                    OnPropertyChanged(nameof(KeyframeCountLabel));
+                    break;
+                case nameof(TrimmedSampleIntervalSeconds):
+                    OnPropertyChanged(nameof(TrimmedIntervalLabel));
+                    break;
+                case nameof(TrimmedMaxFrames):
+                    OnPropertyChanged(nameof(TrimmedMaxFramesLabel));
+                    break;
+                case nameof(MinDurationSeconds):
+                    OnPropertyChanged(nameof(MinDurationLabel));
+                    break;
+                case nameof(MinFileSizeMb):
+                    OnPropertyChanged(nameof(MinFileSizeLabel));
+                    break;
             }
 
             if (!_isLoadingSettings && e.PropertyName is not null && PersistedPropertyNames.Contains(e.PropertyName))
@@ -169,8 +232,21 @@ public sealed partial class MainViewModel : ObservableObject
             SelectedDecodeModeIndex = (int)saved.DecodeMode;
             SelectedKeepPriorityIndex = (int)saved.KeepPriority;
             CustomFfmpegFullPath = saved.CustomFfmpegFullPath;
+            CustomFpcalcPath = saved.CustomFpcalcPath;
             LastQuarantineFolder = saved.LastQuarantineFolder;
             LastBrowseFolder = saved.LastBrowseFolder;
+
+            MaxConcurrencySetting = saved.MaxConcurrency;
+            UseLowProcessPriority = saved.UseLowProcessPriority;
+            DurationToleranceSeconds = saved.DurationToleranceSeconds;
+            KeyframeCount = saved.KeyframeCount;
+            TrimmedSampleIntervalSeconds = saved.TrimmedSampleIntervalSeconds;
+            TrimmedMaxFrames = saved.TrimmedMaxFrames;
+            MinDurationSeconds = saved.MinDurationSeconds;
+            MinFileSizeMb = saved.MinFileSizeMb;
+            ExcludedFolderNamesText = saved.ExcludedFolderNamesText;
+            IncludedExtensionsText = saved.IncludedExtensionsText;
+            GenerateThumbnails = saved.GenerateThumbnails;
 
             WindowWidth = saved.WindowWidth;
             WindowHeight = saved.WindowHeight;
@@ -188,7 +264,48 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsStartTimeVisible));
         OnPropertyChanged(nameof(IsEndTimeVisible));
         OnPropertyChanged(nameof(IsShortBehaviorVisible));
+        OnPropertyChanged(nameof(WorkerThreadsLabel));
+        OnPropertyChanged(nameof(DurationToleranceLabel));
+        OnPropertyChanged(nameof(KeyframeCountLabel));
+        OnPropertyChanged(nameof(TrimmedIntervalLabel));
+        OnPropertyChanged(nameof(TrimmedMaxFramesLabel));
+        OnPropertyChanged(nameof(MinDurationLabel));
+        OnPropertyChanged(nameof(MinFileSizeLabel));
         RefreshToolStatus();
+    }
+
+    public void ResetAdvancedDefaults()
+    {
+        var defaults = new AppSettings();
+        _isLoadingSettings = true;
+        try
+        {
+            MaxConcurrencySetting = defaults.MaxConcurrency;
+            UseLowProcessPriority = defaults.UseLowProcessPriority;
+            DurationToleranceSeconds = defaults.DurationToleranceSeconds;
+            KeyframeCount = defaults.KeyframeCount;
+            TrimmedSampleIntervalSeconds = defaults.TrimmedSampleIntervalSeconds;
+            TrimmedMaxFrames = defaults.TrimmedMaxFrames;
+            MinDurationSeconds = defaults.MinDurationSeconds;
+            MinFileSizeMb = defaults.MinFileSizeMb;
+            ExcludedFolderNamesText = defaults.ExcludedFolderNamesText;
+            IncludedExtensionsText = defaults.IncludedExtensionsText;
+            GenerateThumbnails = defaults.GenerateThumbnails;
+        }
+        finally
+        {
+            _isLoadingSettings = false;
+        }
+
+        OnPropertyChanged(nameof(WorkerThreadsLabel));
+        OnPropertyChanged(nameof(DurationToleranceLabel));
+        OnPropertyChanged(nameof(KeyframeCountLabel));
+        OnPropertyChanged(nameof(TrimmedIntervalLabel));
+        OnPropertyChanged(nameof(TrimmedMaxFramesLabel));
+        OnPropertyChanged(nameof(MinDurationLabel));
+        OnPropertyChanged(nameof(MinFileSizeLabel));
+        _ = SaveSettingsAsync();
+        StatusBanner = "Advanced settings reset to defaults.";
     }
 
     private AppSettings BuildSettingsSnapshot() => new()
@@ -209,8 +326,20 @@ public sealed partial class MainViewModel : ObservableObject
         DecodeMode = (DecodeMode)Math.Clamp(SelectedDecodeModeIndex, 0, 2),
         KeepPriority = (KeepPriority)Math.Clamp(SelectedKeepPriorityIndex, 0, 3),
         CustomFfmpegFullPath = CustomFfmpegFullPath,
+        CustomFpcalcPath = CustomFpcalcPath,
         LastQuarantineFolder = LastQuarantineFolder,
         LastBrowseFolder = LastBrowseFolder,
+        MaxConcurrency = (int)Math.Round(MaxConcurrencySetting),
+        UseLowProcessPriority = UseLowProcessPriority,
+        DurationToleranceSeconds = Math.Round(DurationToleranceSeconds, 1),
+        KeyframeCount = (int)Math.Round(KeyframeCount),
+        TrimmedSampleIntervalSeconds = Math.Round(TrimmedSampleIntervalSeconds, 1),
+        TrimmedMaxFrames = (int)Math.Round(TrimmedMaxFrames),
+        MinDurationSeconds = Math.Round(MinDurationSeconds, 0),
+        MinFileSizeMb = Math.Round(MinFileSizeMb, 0),
+        ExcludedFolderNamesText = ExcludedFolderNamesText,
+        IncludedExtensionsText = IncludedExtensionsText,
+        GenerateThumbnails = GenerateThumbnails,
         WindowWidth = WindowWidth,
         WindowHeight = WindowHeight,
         WindowX = WindowX,
@@ -259,7 +388,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var tools = _scanner.InspectTools(new ScanOptions
         {
-            CustomFfmpegFullPath = string.IsNullOrWhiteSpace(CustomFfmpegFullPath) ? null : CustomFfmpegFullPath
+            CustomFfmpegFullPath = string.IsNullOrWhiteSpace(CustomFfmpegFullPath) ? null : CustomFfmpegFullPath,
+            CustomFpcalcPath = string.IsNullOrWhiteSpace(CustomFpcalcPath) ? null : CustomFpcalcPath
         });
 
         FfmpegLiteStatus = !string.IsNullOrWhiteSpace(tools.FfmpegLitePath)
@@ -269,6 +399,10 @@ public sealed partial class MainViewModel : ObservableObject
         FfmpegFullStatus = !string.IsNullOrWhiteSpace(tools.FfmpegFullPath)
             ? $"Installed ({tools.FfmpegFullPath})"
             : "Not installed (optional fallback for rare extensions)";
+
+        FpcalcStatus = !string.IsNullOrWhiteSpace(tools.FpcalcPath)
+            ? $"Installed ({tools.FpcalcPath})"
+            : "Not installed (optional — required only for Audio Fingerprint mode)";
     }
 
     public async Task RefreshCacheStatsAsync()
@@ -276,12 +410,35 @@ public sealed partial class MainViewModel : ObservableObject
         if (!File.Exists(CacheDbPath))
         {
             CacheStatsLabel = "0 videos cached • 0 MB";
+        }
+        else
+        {
+            await using var cache = new FingerprintCache(CacheDbPath);
+            var stats = await cache.GetStatsAsync();
+            CacheStatsLabel = $"{stats.VideoCount:N0} videos cached • {stats.DatabaseBytes / (1024.0 * 1024.0):0.0} MB";
+        }
+
+        RefreshThumbnailCacheStats();
+    }
+
+    public void RefreshThumbnailCacheStats()
+    {
+        if (!Directory.Exists(ThumbnailCacheDir))
+        {
+            ThumbnailCacheStatsLabel = "0 thumbnails • 0 MB";
             return;
         }
 
-        await using var cache = new FingerprintCache(CacheDbPath);
-        var stats = await cache.GetStatsAsync();
-        CacheStatsLabel = $"{stats.VideoCount:N0} videos cached • {stats.DatabaseBytes / (1024.0 * 1024.0):0.0} MB";
+        try
+        {
+            var files = Directory.GetFiles(ThumbnailCacheDir, "*.jpg");
+            long totalBytes = files.Sum(f => new FileInfo(f).Length);
+            ThumbnailCacheStatsLabel = $"{files.Length:N0} thumbnail strip{(files.Length == 1 ? "" : "s")} • {totalBytes / (1024.0 * 1024.0):0.0} MB";
+        }
+        catch
+        {
+            ThumbnailCacheStatsLabel = "Thumbnail cache unavailable";
+        }
     }
 
     [RelayCommand]
@@ -294,6 +451,20 @@ public sealed partial class MainViewModel : ObservableObject
         }
         await RefreshCacheStatsAsync();
         StatusBanner = "Fingerprint cache cleared.";
+    }
+
+    [RelayCommand]
+    private void ClearThumbnailCache()
+    {
+        if (Directory.Exists(ThumbnailCacheDir))
+        {
+            foreach (var file in Directory.GetFiles(ThumbnailCacheDir, "*.jpg"))
+            {
+                try { File.Delete(file); } catch { }
+            }
+        }
+        RefreshThumbnailCacheStats();
+        StatusBanner = "Thumbnail preview cache cleared.";
     }
 
     [RelayCommand]
@@ -581,6 +752,11 @@ public sealed partial class MainViewModel : ObservableObject
             _ => ScanTimeRange.Full
         };
 
+        var concurrency = (int)Math.Round(MaxConcurrencySetting);
+        var resolvedConcurrency = concurrency > 0
+            ? Math.Clamp(concurrency, 1, 16)
+            : Math.Max(1, Environment.ProcessorCount / 2);
+
         return new ScanOptions
         {
             Folders = Folders.ToArray(),
@@ -592,13 +768,31 @@ public sealed partial class MainViewModel : ObservableObject
             EnableTrimmedClipMatch = EnableTrimmedClipMatch,
             EnableAudioFingerprint = EnableAudioFingerprint,
             SimilarityThreshold = Math.Clamp(SimilarityThresholdPercent / 100.0, 0.85, 0.99),
+            DurationToleranceSeconds = Math.Clamp(DurationToleranceSeconds, 0.5, 15.0),
+            KeyframeCount = Math.Clamp((int)Math.Round(KeyframeCount), 3, 15),
+            TrimmedSampleIntervalSeconds = Math.Clamp(TrimmedSampleIntervalSeconds, 0.5, 10.0),
+            TrimmedMaxFrames = Math.Clamp((int)Math.Round(TrimmedMaxFrames), 8, 120),
             TimeRange = timeRange,
             DecodeMode = (DecodeMode)Math.Clamp(SelectedDecodeModeIndex, 0, 2),
             KeepPriority = (KeepPriority)Math.Clamp(SelectedKeepPriorityIndex, 0, 3),
+            MaxConcurrency = resolvedConcurrency,
+            UseLowProcessPriority = UseLowProcessPriority,
+            MinDurationSeconds = Math.Max(0, MinDurationSeconds),
+            MinFileSizeBytes = (long)(Math.Max(0, MinFileSizeMb) * 1024 * 1024),
+            ExcludedFolderNames = ParseCommaList(ExcludedFolderNamesText),
+            IncludedExtensions = ParseCommaList(IncludedExtensionsText),
+            GenerateThumbnails = GenerateThumbnails,
             CacheDatabasePath = CacheDbPath,
             ThumbnailCacheDirectory = ThumbnailCacheDir,
-            CustomFfmpegFullPath = string.IsNullOrWhiteSpace(CustomFfmpegFullPath) ? null : CustomFfmpegFullPath
+            CustomFfmpegFullPath = string.IsNullOrWhiteSpace(CustomFfmpegFullPath) ? null : CustomFfmpegFullPath,
+            CustomFpcalcPath = string.IsNullOrWhiteSpace(CustomFpcalcPath) ? null : CustomFpcalcPath
         };
+    }
+
+    private static string[] ParseCommaList(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return Array.Empty<string>();
+        return raw.Split([',', ';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
     private ScanTimeRange BuildCustomRange(ShortVideoBehavior shortBehavior)
