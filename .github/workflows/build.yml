@@ -16,12 +16,12 @@ jobs:
     name: Core Engine Tests (Linux)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Setup .NET 8
-        uses: actions/setup-dotnet@v4
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
 
       - name: Install ffmpeg for real video tests
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
@@ -34,12 +34,12 @@ jobs:
     runs-on: windows-latest
     needs: core-tests-linux
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Setup .NET 8
-        uses: actions/setup-dotnet@v4
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
 
       - name: Bundle Windows ffmpeg into Tools/ffmpeg-lite for ready-to-test package
         shell: pwsh
@@ -86,7 +86,7 @@ jobs:
           Get-Item "DejaVid-win-x64.zip" | Format-List Name, Length
 
       - name: Upload Ready-to-Test Windows Zip Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: DejaVid-win-x64
           path: DejaVid-win-x64.zip

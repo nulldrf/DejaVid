@@ -32,6 +32,12 @@ public sealed partial class MainWindow : Window
         var appWindow = AppWindow;
         if (appWindow is null) return;
 
+        if (appWindow.Presenter is OverlappedPresenter minPresenter)
+        {
+            minPresenter.PreferredMinimumWidth = SettingsStore.MinWindowWidth;
+            minPresenter.PreferredMinimumHeight = SettingsStore.MinWindowHeight;
+        }
+
         _isApplyingSavedBounds = true;
         try
         {

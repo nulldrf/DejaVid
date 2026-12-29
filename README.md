@@ -1,6 +1,6 @@
 # DejaVid
 
-Content-based duplicate video finder for **Windows 10 (1809+) and Windows 11**, built with **C# / .NET 8** and **WinUI 3 (Windows App SDK)** Fluent Design.
+Content-based duplicate video finder for **Windows 10 (1809+) and Windows 11**, built with **C# / .NET 10 (LTS)** and **WinUI 3 (Windows App SDK)** Fluent Design.
 
 ## Features
 - **Multi-stage detection (optional pre-scan toggles):**
@@ -17,8 +17,8 @@ Content-based duplicate video finder for **Windows 10 (1809+) and Windows 11**, 
 - **Safety-First Cleanup:** never auto-deletes; recommends highest-quality copy and moves selected files to the Windows Recycle Bin or a Quarantine folder.
 
 ## Solution Layout
-- `src/DejaVid.Core` — UI-free scanning, caching, matching, and export engine (`net8.0`, cross-platform testable)
-- `src/DejaVid.App` — Windows 10/11 WinUI 3 Fluent Design desktop application (`net8.0-windows10.0.19041.0`)
+- `src/DejaVid.Core` — UI-free scanning, caching, matching, and export engine (`net10.0`, cross-platform testable)
+- `src/DejaVid.App` — Windows 10/11 WinUI 3 Fluent Design desktop application (`net10.0-windows10.0.19041.0`)
 - `tests/DejaVid.Core.Tests` — Unit & end-to-end `ffmpeg` video integration tests
 
 ## Building & Testing
