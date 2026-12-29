@@ -40,8 +40,8 @@
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="True"
             PaneDisplayMode="Auto"
-            CompactModeThresholdWidth="780"
-            ExpandedModeThresholdWidth="1040"
+            CompactModeThresholdWidth="640"
+            ExpandedModeThresholdWidth="1100"
             OpenPaneLength="210"
             SelectionChanged="NavView_SelectionChanged"
             PaneOpened="NavView_PaneStateChanged"
@@ -52,7 +52,11 @@
                 <NavigationViewItem Content="Results" Tag="results" Icon="ViewAll" />
             </NavigationView.MenuItems>
 
-            <Frame x:Name="ContentFrame" Padding="24,16,24,20" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+            <Frame x:Name="ContentFrame"
+                   HorizontalAlignment="Stretch"
+                   VerticalAlignment="Stretch"
+                   HorizontalContentAlignment="Stretch"
+                   VerticalContentAlignment="Stretch" />
         </NavigationView>
     </Grid>
 </Window>

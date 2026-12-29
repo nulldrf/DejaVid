@@ -3,7 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:models="using:DejaVid.Core.Models">
-    <Grid RowSpacing="14" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+    <Grid Padding="24,16,24,20" RowSpacing="14" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -113,7 +113,7 @@
                                                     CornerRadius="4"
                                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                                     BorderThickness="1"
-                                                    Width="216" Height="40"
+                                                    Width="192" Height="36"
                                                     VerticalAlignment="Center">
                                                 <Image Source="{x:Bind Video.ThumbnailStripPath}"
                                                        Stretch="UniformToFill" />
@@ -176,7 +176,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0"
                            Text="Safe cleanup: confirms before moving files to Recycle Bin or Quarantine."
-                           TextWrapping="WrapWholeWords"
+                           TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
