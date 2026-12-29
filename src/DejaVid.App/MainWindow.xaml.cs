@@ -32,12 +32,6 @@ public sealed partial class MainWindow : Window
         var appWindow = AppWindow;
         if (appWindow is null) return;
 
-        if (appWindow.Presenter is OverlappedPresenter presenter)
-        {
-            presenter.PreferredMinimumWidth = SettingsStore.MinWindowWidth;
-            presenter.PreferredMinimumHeight = SettingsStore.MinWindowHeight;
-        }
-
         _isApplyingSavedBounds = true;
         try
         {
@@ -104,8 +98,27 @@ public sealed partial class MainWindow : Window
             vm.IsWindowMaximized = presenter.State == OverlappedPresenterState.Maximized;
             if (presenter.State == OverlappedPresenterState.Restored)
             {
-                vm.WindowWidth = Math.Max(SettingsStore.MinWindowWidth, sender.Size.Width);
-                vm.WindowHeight = Math.Max(SettingsStore.MinWindowHeight, sender.Size.Height);
+                var w = sender.Size.Width;
+                var h = sender.Size.Height;
+                if (w < SettingsStore.MinWindowWidth || h < SettingsStore.MinWindowHeight)
+                {
+                    _isApplyingSavedBounds = true;
+                    try
+                    {
+                        var clampedW = Math.Max(SettingsStore.MinWindowWidth, w);
+                        var clampedH = Math.Max(SettingsStore.MinWindowHeight, h);
+                        sender.Resize(new SizeInt32(clampedW, clampedH));
+                        w = clampedW;
+                        h = clampedH;
+                    }
+                    finally
+                    {
+                        _isApplyingSavedBounds = false;
+                    }
+                }
+
+                vm.WindowWidth = w;
+                vm.WindowHeight = h;
                 vm.WindowX = sender.Position.X;
                 vm.WindowY = sender.Position.Y;
             }
