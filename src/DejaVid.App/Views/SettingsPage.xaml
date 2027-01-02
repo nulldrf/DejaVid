@@ -309,7 +309,7 @@
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                     <TextBlock Grid.Column="1"
-                               Text="GNU AGPL-3.0"
+                               Text="v1.0.0 • GNU AGPL-3.0"
                                VerticalAlignment="Center"
                                FontSize="12"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

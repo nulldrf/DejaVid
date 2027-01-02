@@ -112,4 +112,5 @@ jobs:
           gh release create "${{ github.ref_name }}"
           DejaVid-win-x64.zip
           --title "DejaVid ${{ github.ref_name }}"
-          --notes "Self-contained Windows 10 (1809+) & Windows 11 portable build (x64) with bundled ffmpeg. Extract and run DejaVid.exe."
+          --generate-notes
+          --notes "Self-contained single-file portable build for **Windows 10 (1809+) & Windows 11 (x64)** with bundled FFmpeg — extract **DejaVid.exe** and run directly (no runtime install required)."
