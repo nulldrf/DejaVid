@@ -29,10 +29,41 @@ jobs:
       - name: Run DejaVid.Core.Tests
         run: dotnet test tests/DejaVid.Core.Tests/DejaVid.Core.Tests.csproj -c Release --verbosity normal
 
+  build-ffmpeg-lite:
+    name: Build Stripped Windows ffmpeg-lite (Cached)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Restore cached stripped ffmpeg-lite
+        id: cache-ffmpeg
+        uses: actions/cache@v6
+        with:
+          path: out-ffmpeg-lite/ffmpeg.exe
+          key: ffmpeg-lite-win-x64-7.1-${{ hashFiles('scripts/build-ffmpeg-lite.sh') }}
+
+      - name: Cross-compile stripped LGPL decoder-only ffmpeg.exe (Windows x64)
+        if: steps.cache-ffmpeg.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mingw-w64 nasm yasm pkg-config xz-utils curl make
+          chmod +x scripts/build-ffmpeg-lite.sh
+          ./scripts/build-ffmpeg-lite.sh 7.1 out-ffmpeg-lite
+
+      - name: Verify stripped ffmpeg-lite binary size
+        run: ls -lh out-ffmpeg-lite/ffmpeg.exe
+
+      - name: Upload stripped ffmpeg-lite for Windows job
+        uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-lite-win-x64
+          path: out-ffmpeg-lite/ffmpeg.exe
+          retention-days: 1
+
   windows-portable-build:
     name: Build Ready-to-Test Windows 10/11 App (x64)
     runs-on: windows-latest
-    needs: core-tests-linux
+    needs: [core-tests-linux, build-ffmpeg-lite]
     steps:
       - uses: actions/checkout@v7
 
@@ -41,23 +72,51 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Bundle Windows ffmpeg into Tools/ffmpeg-lite for ready-to-test package
+      - name: Download stripped ffmpeg-lite into Tools/ffmpeg-lite
+        uses: actions/download-artifact@v8
+        with:
+          name: ffmpeg-lite-win-x64
+          path: src/DejaVid.App/Tools/ffmpeg-lite
+
+      - name: Smoke-test stripped ffmpeg-lite on Windows (metadata, raw frame, 3-frame JPEG strip)
         shell: pwsh
         run: |
-          $toolsDir = "src/DejaVid.App/Tools/ffmpeg-lite"
-          New-Item -ItemType Directory -Force -Path $toolsDir | Out-Null
-          $zipPath = "$env:TEMP/ffmpeg-essentials.zip"
-          $extractDir = "$env:TEMP/ffmpeg-essentials"
-          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $zipPath
-          Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
-          $ffmpegExe = Get-ChildItem -Path $extractDir -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
-          $ffprobeExe = Get-ChildItem -Path $extractDir -Recurse -Filter "ffprobe.exe" | Select-Object -First 1
-          Copy-Item $ffmpegExe.FullName (Join-Path $toolsDir "ffmpeg.exe") -Force
-          if ($ffprobeExe) {
-            Copy-Item $ffprobeExe.FullName (Join-Path $toolsDir "ffprobe.exe") -Force
+          $lite = (Resolve-Path "src/DejaVid.App/Tools/ffmpeg-lite/ffmpeg.exe").Path
+          Write-Host "Bundled ffmpeg-lite size:"
+          Get-Item $lite | Format-List Name, Length
+          & $lite -version | Select-Object -First 3
+
+          # Generate a real H.264 MP4 sample using runner's full ffmpeg (or choco fallback), then test decoding with ffmpeg-lite
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg -y --no-progress | Out-Null
+            $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+            $ffDir = Split-Path (Get-Command ffmpeg).Source -Parent
+            echo "$ffDir" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           }
-          $absTools = (Resolve-Path $toolsDir).Path
-          echo "$absTools" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          $sampleMp4 = "$env:TEMP/dejavid_smoke.mp4"
+          & ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=640x360:rate=24:duration=4 -c:v libx264 -preset ultrafast $sampleMp4
+
+          # 1. Verify ffmpeg -i metadata fallback works with ffmpeg-lite (no ffprobe.exe needed)
+          $inspect = (& $lite -hide_banner -i $sampleMp4 2>&1) -join "`n"
+          if ($inspect -notmatch "Duration:" -or $inspect -notmatch "640x360") {
+            throw "ffmpeg-lite metadata inspect failed:`n$inspect"
+          }
+
+          # 2. Verify 9x8 raw grayscale dHash extraction
+          $rawOut = "$env:TEMP/frame9x8.raw"
+          & $lite -hide_banner -loglevel error -nostdin -y -ss 1.5 -i $sampleMp4 -frames:v 1 -vf "scale=9:8:flags=area,format=gray" -f rawvideo $rawOut
+          if ((Get-Item $rawOut).Length -ne 72) {
+            throw "Expected 72 raw gray bytes from ffmpeg-lite, got $((Get-Item $rawOut).Length)"
+          }
+
+          # 3. Verify 3-frame horizontal JPEG strip generation (480x90)
+          $stripOut = "$env:TEMP/strip.jpg"
+          $cell = "scale=160:90:force_original_aspect_ratio=decrease,pad=160:90:(ow-iw)/2:(oh-ih)/2:color=black"
+          & $lite -hide_banner -loglevel error -nostdin -y -ss 0.5 -i $sampleMp4 -ss 2.0 -i $sampleMp4 -ss 3.5 -i $sampleMp4 -filter_complex "[0:v]$cell[a];[1:v]$cell[b];[2:v]$cell[c];[a][b][c]hstack=inputs=3[out]" -map "[out]" -frames:v 1 -q:v 5 $stripOut
+          if (-not (Test-Path $stripOut) -or (Get-Item $stripOut).Length -lt 500) {
+            throw "ffmpeg-lite 3-frame thumbnail strip failed!"
+          }
+          Write-Host "Stripped ffmpeg-lite passed all 3 Windows smoke checks!"
 
       - name: Run DejaVid.Core.Tests on Windows
         run: dotnet test tests/DejaVid.Core.Tests/DejaVid.Core.Tests.csproj -c Release --verbosity normal
@@ -113,4 +172,4 @@ jobs:
           DejaVid-win-x64.zip
           --title "DejaVid ${{ github.ref_name }}"
           --generate-notes
-          --notes "Self-contained single-file portable build for **Windows 10 (1809+) & Windows 11 (x64)** with bundled FFmpeg — extract **DejaVid.exe** and run directly (no runtime install required)."
+          --notes "Self-contained single-file portable build for **Windows 10 (1809+) & Windows 11 (x64)** with stripped decoder-only FFmpeg — extract **DejaVid.exe** and run directly (no runtime install required)."
