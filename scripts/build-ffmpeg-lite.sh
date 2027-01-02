@@ -4,9 +4,9 @@
 set -euo pipefail
 
 FFMPEG_VERSION="${1:-7.1}"
-OUT_DIR="${2:-$(pwd)/out-ffmpeg-lite}"
-
-mkdir -p "$OUT_DIR"
+RAW_OUT_DIR="${2:-$(pwd)/out-ffmpeg-lite}"
+mkdir -p "$RAW_OUT_DIR"
+OUT_DIR="$(cd "$RAW_OUT_DIR" && pwd)"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
